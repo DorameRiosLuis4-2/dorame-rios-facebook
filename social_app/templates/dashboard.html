@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - {{ facebook_account.nombre }}{% endblock %}
+
+{% block header %}Mi Dashboard{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+    <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; border-radius: 12px; margin-bottom: 30px;">
+        <div style="display: flex; align-items: center; gap: 20px;">
+            <img src="{{ facebook_account.foto_perfil }}" 
+                 alt="Foto de perfil" 
+                 style="width: 100px; height: 100px; border-radius: 50%; border: 4px solid white;">
+            <div>
+                <h2 style="margin-bottom: 10px;">{{ facebook_account.nombre }}</h2>
+                <p style="opacity: 0.9;">{{ facebook_account.email }}</p>
+                <p style="opacity: 0.8; font-size: 14px;">
+                    Conectado desde: {{ facebook_account.fecha_vinculacion|date:"d/m/Y H:i" }}
+                </p>
+            </div>
+        </div>
+    </div>
+    
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 30px;">
+        <div style="background: #e3f2fd; padding: 25px; border-radius: 12px; text-align: center;">
+            <div id="total-posts-ui" style="font-size: 36px; color: #1877f2; font-weight: bold;">{{ total_posts }}</div>
+            <div style="color: #666; margin-top: 10px;">Publicaciones Totales</div>
+        </div>
+        <div style="background: #fce4ec; padding: 25px; border-radius: 12px; text-align: center;">
+            <div id="total-likes-ui" style="font-size: 36px; color: #e91e63; font-weight: bold;">{{ total_likes }}</div>
+            <div style="color: #666; margin-top: 10px;">Me Gusta Totales</div>
+        </div>
+        <div style="background: #f3e5f5; padding: 25px; border-radius: 12px; text-align: center;">
+            <div id="total-comentarios-ui" style="font-size: 36px; color: #9c27b0; font-weight: bold;">{{ total_comentarios }}</div>
+            <div style="color: #666; margin-top: 10px;">Comentarios Totales</div>
+        </div>
+    </div>
+    
+    <div style="text-align: center; margin: 40px 0;">
+        <a href="{% url 'publicar_facebook' %}" class="btn" style="padding: 20px 40px; font-size: 18px;">
+            ✍️ Crear Nueva Publicación
+        </a>
+    </div>
+    
+    <h3 style="color: #333; margin: 30px 0 20px; font-size: 24px;">📋 Publicaciones Recientes</h3>
+    
+    {% if posts %}
+        {% for post in posts %}
+        <div style="background: #f8f9fa; padding: 20px; border-radius: 12px; margin-bottom: 15px; border-left: 5px solid #1877f2;">
+            <p style="font-size: 16px; color: #333; margin-bottom: 15px;">{{ post.mensaje }}</p>
+            
+            <div style="display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 10px;">
+                <span style="color: #666;">❤️ <span id="likes-{{ post.id }}">{{ post.likes }}</span> Me gusta</span>
+                <span style="color: #666;">💬 <span id="comentarios-{{ post.id }}">{{ post.comentarios }}</span> Comentarios</span>
+                <span style="color: #666;">🔄 <span id="compartidos-{{ post.id }}">{{ post.compartidos }}</span> Compartidos</span>
+            </div>
+            
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 15px; padding-top: 15px; border-top: 1px solid #ddd;">
+                <small style="color: #999;">{{ post.fecha_publicacion|date:"d/m/Y H:i" }}</small>
+                <span style="padding: 5px 15px; background: #28a745; color: white; border-radius: 20px; font-size: 12px;">
+                    {{ post.estado }}
+                </span>
+            </div>
+        </div>
+        {% endfor %}
+
+        <script>
+            // Obtenemos los IDs de los posts que se están mostrando
+            const postsIds = [
+                {% for post in posts %}
+                    {{ post.id }},
+                {% endfor %}
+            ];
+
+            // NUEVO: Función que suma las métricas de abajo y actualiza los recuadros de arriba
+            function actualizarTotalesArriba() {
+                let sumaLikes = 0;
+                let sumaComentarios = 0;
+                
+                postsIds.forEach(id => {
+                    // Obtenemos el texto de los contadores de abajo, lo convertimos a número y lo sumamos
+                    let likesDelPost = parseInt(document.getElementById(`likes-${id}`).innerText) || 0;
+                    let comentariosDelPost = parseInt(document.getElementById(`comentarios-${id}`).innerText) || 0;
+                    
+                    sumaLikes += likesDelPost;
+                    sumaComentarios += comentariosDelPost;
+                });
+                
+                // Actualizamos los números gigantes
+                document.getElementById('total-likes-ui').innerText = sumaLikes;
+                document.getElementById('total-comentarios-ui').innerText = sumaComentarios;
+            }
+
+            // Función para actualizar métricas usando la API que configuraste
+            function actualizarMetricasEnVivo() {
+                postsIds.forEach(id => {
+                    fetch(`/facebook/post/${id}/metricas/`)
+                        .then(response => response.json())
+                        .then(data => {
+                            if (data.success) {
+                                // 1. Actualizamos los valores en la tarjeta de cada post
+                                document.getElementById(`likes-${id}`).innerText = data.likes;
+                                document.getElementById(`comentarios-${id}`).innerText = data.comentarios;
+                                document.getElementById(`compartidos-${id}`).innerText = data.compartidos;
+                                
+                                // 2. Disparamos la función que suma los totales arriba
+                                actualizarTotalesArriba();
+                            }
+                        })
+                        .catch(error => console.error('Error actualizando post', id, error));
+                });
+            }
+
+            // Ejecutar la actualización cada 5 segundos si hay posts
+            if (postsIds.length > 0) {
+                setInterval(actualizarMetricasEnVivo, 5000);
+            }
+        </script>
+        
+    {% else %}
+        <div style="text-align: center; padding: 60px 20px; background: #f8f9fa; border-radius: 12px;">
+            <p style="font-size: 18px; color: #999;">
+                📭 Aún no has realizado publicaciones.<br>
+                <a href="{% url 'publicar_facebook' %}" style="color: #1877f2; text-decoration: underline;">
+                    ¡Crea tu primera publicación ahora!
+                </a>
+            </p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
